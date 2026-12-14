@@ -1,4 +1,3 @@
-
 package cr.ac.utn.proyecto_plantcare
 
 import android.app.AlertDialog
@@ -16,35 +15,31 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import cr.ac.utn.proyecto_plantcare.data.memory.MemoryDataRepository
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import cr.ac.utn.proyecto_plantcare.domain.model.Plant
 import cr.ac.utn.proyecto_plantcare.domain.model.PlantLocation
 import cr.ac.utn.proyecto_plantcare.domain.model.WateringFrequency
-import cr.ac.utn.proyecto_plantcare.viewmodel.PlantViewModel
+import cr.ac.utn.proyecto_plantcare.viewmodel.PlantRoomViewModel
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 class EditPlantActivity : AppCompatActivity(),
     DatePickerDialog.OnDateSetListener {
 
-    private val plantViewModel =
-        PlantViewModel(MemoryDataRepository.shared)
+    private lateinit var plantViewModel: PlantRoomViewModel
 
-    private var plantId: String = ""
-
+    private var plantId: Int = 0
     private lateinit var currentPlant: Plant
+    private var newAcquisitionDate: LocalDate? = null
+    private var isUpdating: Boolean = false
 
     private lateinit var txtName: EditText
     private lateinit var txtSpecies: EditText
     private lateinit var txtNotes: EditText
-
-    private lateinit var tvPlantName: TextView
-    private lateinit var tvPlantSpecie: TextView
-    private lateinit var tvLocation: TextView
-    private lateinit var tvWateringFrequency: TextView
     private lateinit var tvAcqDate: TextView
-    private lateinit var tvNotes: TextView
-
-    private var newAcquisitionDate: LocalDate? = null
+    private lateinit var btnSaveChanges: Button
+    private lateinit var btnAcqDate: ImageButton
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,141 +51,159 @@ class EditPlantActivity : AppCompatActivity(),
             insets
         }
 
-        // Get selected plant ID
-        plantId = intent.getStringExtra("plant_id") ?: ""
+        plantViewModel = ViewModelProvider(
+            this,
+            PlantRoomViewModel.Factory(application)
+        )[PlantRoomViewModel::class.java]
 
-        // Current plant information
-        tvPlantName = findViewById(R.id.tvPlantName)
-        tvPlantSpecie = findViewById(R.id.tvPlantSpecie)
-        tvLocation = findViewById(R.id.tvLocation)
-        tvWateringFrequency =
-            findViewById(R.id.tvWateringFrequency)
-        tvAcqDate = findViewById(R.id.tvAcqDate)
-        tvNotes = findViewById(R.id.tvNotes)
+        plantId = intent.getIntExtra("plant_id", 0)
 
-        // New plant information
         txtName = findViewById(R.id.etEditPlantName)
         txtSpecies = findViewById(R.id.etEditPlantSpecies)
         txtNotes = findViewById(R.id.etEditPlantNotes)
+        tvAcqDate = findViewById(R.id.tvAcqDate)
+        btnSaveChanges = findViewById(R.id.btnSaveChanges)
+        btnAcqDate = findViewById(R.id.btnAcqDate)
 
-        // Load plant information
-        if (!loadPlant()) {
+        btnSaveChanges.isEnabled = false
+        btnAcqDate.isEnabled = false
+
+        btnAcqDate.setOnClickListener(
+            View.OnClickListener { view ->
+                showDatePickerDialog()
+            }
+        )
+
+        btnSaveChanges.setOnClickListener(
+            View.OnClickListener { view ->
+                confirmUpdatePlant()
+            }
+        )
+
+        findViewById<Button>(R.id.btnEditCancel)
+            .setOnClickListener(View.OnClickListener { view ->
+                finish()
+            })
+
+        findViewById<Button>(R.id.btnBack)
+            .setOnClickListener(View.OnClickListener { view ->
+                finish()
+            })
+
+        if (plantId <= 0) {
+
+            Toast.makeText(
+                this,
+                R.string.load_error,
+                Toast.LENGTH_LONG
+            ).show()
+
             finish()
             return
         }
 
-        // Acquisition date button
-        val btnAcqDate = findViewById<ImageButton>(
-            R.id.btnAcqDate
-        )
-
-        btnAcqDate.setOnClickListener(View.OnClickListener { view ->
-            showDatePickerDialog()
-        })
-
-        // Save changes button
-        val btnSaveChanges = findViewById<Button>(
-            R.id.btnSaveChanges
-        )
-
-        btnSaveChanges.setOnClickListener(View.OnClickListener { view ->
-            confirmUpdatePlant()
-        })
-
-        // Cancel button
-        val btnCancel = findViewById<Button>(
-            R.id.btnEditCancel
-        )
-
-        btnCancel.setOnClickListener(View.OnClickListener { view ->
-            finish()
-        })
-
-        // Back button
-        val btnBack = findViewById<Button>(
-            R.id.btnBack
-        )
-
-        btnBack.setOnClickListener(View.OnClickListener { view ->
-            finish()
-        })
+        loadPlant()
     }
 
-    private fun loadPlant(): Boolean {
+    private fun loadPlant() {
 
-        val plant = plantViewModel.getPlantById(plantId)
+        lifecycleScope.launch {
 
-        if (plant == null) {
+            try {
 
-            Toast.makeText(
-                this,
-                getString(R.string.load_error),
-                Toast.LENGTH_LONG
-            ).show()
+                val plant = plantViewModel.getPlantById(plantId)
 
-            return false
+                if (plant == null) {
+
+                    Toast.makeText(
+                        this@EditPlantActivity,
+                        R.string.load_error,
+                        Toast.LENGTH_LONG
+                    ).show()
+
+                    finish()
+                    return@launch
+                }
+
+                currentPlant = plant
+
+                findViewById<TextView>(
+                    R.id.tvPlantName
+                ).text = plant.name
+
+                findViewById<TextView>(
+                    R.id.tvPlantSpecie
+                ).text = plant.species
+
+                findViewById<TextView>(
+                    R.id.tvLocation
+                ).setText(
+                    if (plant.location == PlantLocation.INDOOR) {
+                        R.string.plant_indoor
+                    } else {
+                        R.string.plant_outdoor
+                    }
+                )
+
+                val frequencyLabel = when (
+                    plant.wateringFrequency
+                ) {
+
+                    WateringFrequency.DAILY ->
+                        R.string.watering_daily
+
+                    WateringFrequency.EVERY_THREE_DAYS ->
+                        R.string.watering_three_days
+
+                    WateringFrequency.WEEKLY ->
+                        R.string.watering_weekly
+
+                    WateringFrequency.EVERY_FIFTEEN_DAYS ->
+                        R.string.watering_fifteen_days
+                }
+
+                findViewById<TextView>(
+                    R.id.tvWateringFrequency
+                ).setText(frequencyLabel)
+
+                tvAcqDate.text = formatDate(
+                    plant.acquisitionDate
+                )
+
+                findViewById<TextView>(
+                    R.id.tvNotes
+                ).text = plant.notes
+
+                btnSaveChanges.isEnabled = true
+                btnAcqDate.isEnabled = true
+
+            } catch (e: Exception) {
+
+                Toast.makeText(
+                    this@EditPlantActivity,
+                    R.string.load_error,
+                    Toast.LENGTH_LONG
+                ).show()
+
+                finish()
+            }
         }
-
-        currentPlant = plant
-
-        // Current name
-        tvPlantName.text = plant.name
-
-        // Current species
-        tvPlantSpecie.text = plant.species
-
-        // Current location
-        val locationText = when (plant.location) {
-
-            PlantLocation.INDOOR ->
-                getString(R.string.plant_indoor)
-
-            PlantLocation.OUTDOOR ->
-                getString(R.string.plant_outdoor)
-        }
-
-        tvLocation.text = locationText
-
-        // Current watering frequency
-        val frequencyText = when (plant.wateringFrequency) {
-
-            WateringFrequency.DAILY ->
-                getString(R.string.watering_daily)
-
-            WateringFrequency.EVERY_THREE_DAYS ->
-                getString(R.string.watering_three_days)
-
-            WateringFrequency.WEEKLY ->
-                getString(R.string.watering_weekly)
-
-            WateringFrequency.EVERY_FIFTEEN_DAYS ->
-                getString(R.string.watering_fifteen_days)
-        }
-
-        tvWateringFrequency.text = frequencyText
-
-        // Current acquisition date
-        tvAcqDate.text = formatDate(
-            plant.acquisitionDate
-        )
-
-        // Current notes
-        tvNotes.text = plant.notes
-
-        return true
     }
 
     private fun formatDate(date: LocalDate): String {
-
         return "${date.dayOfMonth}/${date.monthValue}/${date.year}"
     }
 
     private fun showDatePickerDialog() {
 
+        if (!::currentPlant.isInitialized) {
+            return
+        }
+
         val date = newAcquisitionDate
             ?: currentPlant.acquisitionDate
 
-        val datePickerDialog = DatePickerDialog(
+        val dialog = DatePickerDialog(
             this,
             this,
             date.year,
@@ -198,7 +211,8 @@ class EditPlantActivity : AppCompatActivity(),
             date.dayOfMonth
         )
 
-        datePickerDialog.show()
+        dialog.datePicker.maxDate = System.currentTimeMillis()
+        dialog.show()
     }
 
     override fun onDateSet(
@@ -208,16 +222,29 @@ class EditPlantActivity : AppCompatActivity(),
         dayOfMonth: Int
     ) {
 
-        newAcquisitionDate = LocalDate.of(
+        val selectedDate = LocalDate.of(
             year,
             month + 1,
             dayOfMonth
         )
 
+        if (selectedDate.isAfter(LocalDate.now())) {
+
+            Toast.makeText(
+                this,
+                R.string.future_date_error,
+                Toast.LENGTH_LONG
+            ).show()
+
+            return
+        }
+
+        newAcquisitionDate = selectedDate
+
         tvAcqDate.text =
             formatDate(currentPlant.acquisitionDate) +
                     "  ->  " +
-                    formatDate(newAcquisitionDate!!)
+                    formatDate(selectedDate)
     }
 
     private fun getSelectedLocation(): PlantLocation {
@@ -226,13 +253,11 @@ class EditPlantActivity : AppCompatActivity(),
 
             findViewById<RadioButton>(
                 R.id.rbIndoor
-            ).isChecked ->
-                PlantLocation.INDOOR
+            ).isChecked -> PlantLocation.INDOOR
 
             findViewById<RadioButton>(
                 R.id.rbOutdoor
-            ).isChecked ->
-                PlantLocation.OUTDOOR
+            ).isChecked -> PlantLocation.OUTDOOR
 
             else -> currentPlant.location
         }
@@ -244,8 +269,7 @@ class EditPlantActivity : AppCompatActivity(),
 
             findViewById<RadioButton>(
                 R.id.rbWaterDaily
-            ).isChecked ->
-                WateringFrequency.DAILY
+            ).isChecked -> WateringFrequency.DAILY
 
             findViewById<RadioButton>(
                 R.id.rbWaterThreeDays
@@ -254,8 +278,7 @@ class EditPlantActivity : AppCompatActivity(),
 
             findViewById<RadioButton>(
                 R.id.rbWaterWeekly
-            ).isChecked ->
-                WateringFrequency.WEEKLY
+            ).isChecked -> WateringFrequency.WEEKLY
 
             findViewById<RadioButton>(
                 R.id.rbWaterFifteenDays
@@ -266,122 +289,118 @@ class EditPlantActivity : AppCompatActivity(),
         }
     }
 
-    private fun isValidationData(): Boolean {
-
-        val name = txtName.text.toString().trim()
-        val species = txtSpecies.text.toString().trim()
-
-        val finalName = if (name.isNotBlank()) {
-            name
-        } else {
-            currentPlant.name
-        }
-
-        val finalSpecies = if (species.isNotBlank()) {
-            species
-        } else {
-            currentPlant.species
-        }
-
-        return finalName.isNotBlank()
-                && finalSpecies.isNotBlank()
-    }
-
     private fun confirmUpdatePlant() {
 
-        if (!isValidationData()) {
+        if (!::currentPlant.isInitialized || isUpdating) {
+            return
+        }
+
+        val name = txtName.text.toString().trim()
+            .ifBlank { currentPlant.name }
+
+        val species = txtSpecies.text.toString().trim()
+            .ifBlank { currentPlant.species }
+
+        val notes = txtNotes.text.toString().trim()
+            .ifBlank { currentPlant.notes }
+
+        if (
+            name.isBlank() ||
+            species.isBlank() ||
+            name.length > 80 ||
+            species.length > 100 ||
+            notes.length > 500
+        ) {
 
             Toast.makeText(
                 this,
-                getString(R.string.invalid_data),
+                R.string.invalid_data,
                 Toast.LENGTH_LONG
             ).show()
 
             return
         }
 
-        val builder = AlertDialog.Builder(this)
+        val finalDate = newAcquisitionDate
+            ?: currentPlant.acquisitionDate
 
-        builder.setMessage(R.string.dialog_update)
+        if (finalDate.isAfter(LocalDate.now())) {
 
-        builder.setPositiveButton(
-            R.string.dialog_yes
-        ) { dialog, which ->
+            Toast.makeText(
+                this,
+                R.string.future_date_error,
+                Toast.LENGTH_LONG
+            ).show()
 
-            updatePlant()
+            return
         }
 
-        builder.setNegativeButton(
-            R.string.dialog_no
-        ) { dialog, which ->
-
-            dialog.dismiss()
-        }
-
-        builder.show()
+        AlertDialog.Builder(this)
+            .setMessage(R.string.dialog_update)
+            .setPositiveButton(R.string.dialog_yes) { dialog, which ->
+                updatePlant()
+            }
+            .setNegativeButton(R.string.dialog_no) { dialog, which ->
+                dialog.dismiss()
+            }
+            .show()
     }
 
     private fun updatePlant() {
 
-        try {
-
-            val name = txtName.text.toString().trim()
-            val species = txtSpecies.text.toString().trim()
-            val notes = txtNotes.text.toString().trim()
-
-            // Keep previous values when fields are empty
-            val finalName = if (name.isNotBlank()) {
-                name
-            } else {
-                currentPlant.name
-            }
-
-            val finalSpecies = if (species.isNotBlank()) {
-                species
-            } else {
-                currentPlant.species
-            }
-
-            val finalNotes = if (notes.isNotBlank()) {
-                notes
-            } else {
-                currentPlant.notes
-            }
-
-            // Create the updated plant
-            val updatedPlant = Plant(
-                id = currentPlant.id,
-                name = finalName,
-                species = finalSpecies,
-                location = getSelectedLocation(),
-                wateringFrequency = getSelectedFrequency(),
-                notes = finalNotes,
-                photo = currentPlant.photo,
-                acquisitionDate = newAcquisitionDate
-                    ?: currentPlant.acquisitionDate,
-                locationName = currentPlant.locationName,
-                latitude = currentPlant.latitude,
-                longitude = currentPlant.longitude
-            )
-
-            // Update the existing plant
-            plantViewModel.updatePlant(updatedPlant)
-
-            Toast.makeText(
-                this,
-                getString(R.string.msg_plant_updated),
-                Toast.LENGTH_LONG
-            ).show()
-
-            finish()
-
-        } catch (e: Exception) {
-
-            Toast.makeText(
-                this,
-                getString(R.string.update_error),
-                Toast.LENGTH_LONG
-            ).show()
+        if (isUpdating || !::currentPlant.isInitialized) {
+            return
         }
+
+        val updatedPlant = currentPlant.copy(
+            // The ID is not editable
+            name = txtName.text.toString().trim()
+                .ifBlank { currentPlant.name },
+
+            species = txtSpecies.text.toString().trim()
+                .ifBlank { currentPlant.species },
+
+            location = getSelectedLocation(),
+
+            wateringFrequency = getSelectedFrequency(),
+
+            notes = txtNotes.text.toString().trim()
+                .ifBlank { currentPlant.notes },
+
+            acquisitionDate = newAcquisitionDate
+                ?: currentPlant.acquisitionDate
+        )
+
+        isUpdating = true
+        btnSaveChanges.isEnabled = false
+
+        plantViewModel.updatePlant(
+            updatedPlant,
+
+            onComplete = {
+
+                Toast.makeText(
+                    this,
+                    R.string.msg_plant_updated,
+                    Toast.LENGTH_LONG
+                ).show()
+
+                finish()
+            },
+
+            onError = {
+
+                isUpdating = false
+                btnSaveChanges.isEnabled = true
+
+                Toast.makeText(
+                    this,
+                    R.string.update_error,
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        )
     }
 }
+
+

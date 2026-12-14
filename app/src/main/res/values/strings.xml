@@ -32,7 +32,7 @@
     <string name="msg_plant_deleted">Planta eliminada correctamente</string>
     <string name="msg_photo_added">Foto agregada correctamente</string>
     <string name="msg_location_saved">Ubicación guardada correctamente</string>
-    <string name="dialog_yes">Si</string>
+    <string name="dialog_yes">Sí</string>
     <string name="dialog_no">No</string>
     <string name="dialog_save">¿Deseas guardar esta planta?</string>
     <string name="dialog_update">¿Deseas guardar los cambios realizados?</string>
@@ -57,5 +57,5 @@
     <string name="duplicate_plant">Ya existe una planta con ese ID</string>
     <string name="search_plant">Buscar por nombre o ID</string>
     <string name="filter_all">Todas</string>
-
+    <string name="future_date_error">La fecha de adquisición no puede ser futura</string>
 </resources>

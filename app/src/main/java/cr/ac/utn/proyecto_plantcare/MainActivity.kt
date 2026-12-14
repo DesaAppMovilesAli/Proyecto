@@ -15,17 +15,21 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import cr.ac.utn.proyecto_plantcare.Util.util
-import cr.ac.utn.proyecto_plantcare.data.memory.MemoryDataRepository
+import cr.ac.utn.proyecto_plantcare.domain.model.Plant
 import cr.ac.utn.proyecto_plantcare.domain.model.PlantLocation
 import cr.ac.utn.proyecto_plantcare.domain.model.WateringFrequency
-import cr.ac.utn.proyecto_plantcare.viewmodel.PlantViewModel
+import cr.ac.utn.proyecto_plantcare.viewmodel.PlantRoomViewModel
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
-    private val plantViewModel =
-        PlantViewModel(MemoryDataRepository.shared)
-
+    private lateinit var plantViewModel: PlantRoomViewModel
+    private var allPlants: List<Plant> = emptyList()
     private var selectedLocation: PlantLocation? = null
     private var selectedFrequency: WateringFrequency? = null
 
@@ -39,40 +43,31 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        // Add plant button
+        plantViewModel = ViewModelProvider(
+            this,
+            PlantRoomViewModel.Factory(application)
+        )[PlantRoomViewModel::class.java]
 
-        val btnAddPlant = findViewById<Button>(
-            R.id.btnAddPlant
-        )
+        findViewById<Button>(R.id.btnAddPlant)
+            .setOnClickListener(View.OnClickListener { view ->
 
-        btnAddPlant.setOnClickListener(View.OnClickListener { view ->
-            util.openActivity(
-                this,
-                AddPlantActivity::class.java
-            )
-        })
+                util.openActivity(
+                    this,
+                    AddPlantActivity::class.java
+                )
+            })
 
-        // Map button
+        findViewById<Button>(R.id.btnMap)
+            .setOnClickListener(View.OnClickListener { view ->
 
-        val btnMap = findViewById<Button>(
-            R.id.btnMap
-        )
+                util.openActivity(
+                    this,
+                    MapActivity::class.java
+                )
+            })
 
-        btnMap.setOnClickListener(View.OnClickListener { view ->
-            util.openActivity(
-                this,
-                MapActivity::class.java
-            )
-        })
-
-        // Search plants
-
-        val etSearchPlant = findViewById<EditText>(
-            R.id.etSearchPlant
-        )
-
-        etSearchPlant.addTextChangedListener(
-            object : TextWatcher {
+        findViewById<EditText>(R.id.etSearchPlant)
+            .addTextChangedListener(object : TextWatcher {
 
                 override fun beforeTextChanged(
                     s: CharSequence?,
@@ -91,217 +86,125 @@ class MainActivity : AppCompatActivity() {
                     showPlants()
                 }
 
-                override fun afterTextChanged(
-                    s: Editable?
-                ) {
+                override fun afterTextChanged(s: Editable?) {
                 }
-            }
-        )
+            })
 
-        // Filter buttons
+        findViewById<Button>(R.id.btnAllPlants)
+            .setOnClickListener(View.OnClickListener { view ->
 
-        val btnAllPlants = findViewById<Button>(
-            R.id.btnAllPlants
-        )
-
-        val btnIndoorPlants = findViewById<Button>(
-            R.id.btnIndoorPlants
-        )
-
-        val btnOutdoorPlants = findViewById<Button>(
-            R.id.btnOutdoorPlants
-        )
-
-        val btnDailyPlants = findViewById<Button>(
-            R.id.btnDailyPlants
-        )
-
-        val btnThreeDaysPlants = findViewById<Button>(
-            R.id.btnThreeDaysPlants
-        )
-
-        val btnWeeklyPlants = findViewById<Button>(
-            R.id.btnWeeklyPlants
-        )
-
-        val btnFifteenDaysPlants = findViewById<Button>(
-            R.id.btnFifteenDaysPlants
-        )
-
-        // All plants
-
-        btnAllPlants.setOnClickListener(View.OnClickListener { view ->
-
-            selectedLocation = null
-            selectedFrequency = null
-
-            updateFilterButtons()
-            showPlants()
-        })
-
-        // Indoor plants
-
-        btnIndoorPlants.setOnClickListener(View.OnClickListener { view ->
-
-            if (selectedLocation == PlantLocation.INDOOR) {
                 selectedLocation = null
-            } else {
-                selectedLocation = PlantLocation.INDOOR
-            }
-
-            updateFilterButtons()
-            showPlants()
-        })
-
-        // Outdoor plants
-
-        btnOutdoorPlants.setOnClickListener(View.OnClickListener { view ->
-
-            if (selectedLocation == PlantLocation.OUTDOOR) {
-                selectedLocation = null
-            } else {
-                selectedLocation = PlantLocation.OUTDOOR
-            }
-
-            updateFilterButtons()
-            showPlants()
-        })
-
-        // Daily watering
-
-        btnDailyPlants.setOnClickListener(View.OnClickListener { view ->
-
-            if (selectedFrequency == WateringFrequency.DAILY) {
                 selectedFrequency = null
-            } else {
-                selectedFrequency = WateringFrequency.DAILY
-            }
 
-            updateFilterButtons()
-            showPlants()
-        })
+                updateFilterButtons()
+                showPlants()
+            })
 
-        // Every 3 days
+        findViewById<Button>(R.id.btnIndoorPlants)
+            .setOnClickListener(View.OnClickListener { view ->
 
-        btnThreeDaysPlants.setOnClickListener(View.OnClickListener { view ->
+                selectedLocation =
+                    if (selectedLocation == PlantLocation.INDOOR) {
+                        null
+                    } else {
+                        PlantLocation.INDOOR
+                    }
 
-            if (selectedFrequency == WateringFrequency.EVERY_THREE_DAYS) {
-                selectedFrequency = null
-            } else {
-                selectedFrequency = WateringFrequency.EVERY_THREE_DAYS
-            }
+                updateFilterButtons()
+                showPlants()
+            })
 
-            updateFilterButtons()
-            showPlants()
-        })
+        findViewById<Button>(R.id.btnOutdoorPlants)
+            .setOnClickListener(View.OnClickListener { view ->
 
-        // Weekly watering
+                selectedLocation =
+                    if (selectedLocation == PlantLocation.OUTDOOR) {
+                        null
+                    } else {
+                        PlantLocation.OUTDOOR
+                    }
 
-        btnWeeklyPlants.setOnClickListener(View.OnClickListener { view ->
+                updateFilterButtons()
+                showPlants()
+            })
 
-            if (selectedFrequency == WateringFrequency.WEEKLY) {
-                selectedFrequency = null
-            } else {
-                selectedFrequency = WateringFrequency.WEEKLY
-            }
+        findViewById<Button>(R.id.btnDailyPlants)
+            .setOnClickListener(View.OnClickListener { view ->
 
-            updateFilterButtons()
-            showPlants()
-        })
+                selectedFrequency =
+                    if (selectedFrequency == WateringFrequency.DAILY) {
+                        null
+                    } else {
+                        WateringFrequency.DAILY
+                    }
 
-        // Every 15 days
+                updateFilterButtons()
+                showPlants()
+            })
 
-        btnFifteenDaysPlants.setOnClickListener(View.OnClickListener { view ->
+        findViewById<Button>(R.id.btnThreeDaysPlants)
+            .setOnClickListener(View.OnClickListener { view ->
 
-            if (selectedFrequency == WateringFrequency.EVERY_FIFTEEN_DAYS) {
-                selectedFrequency = null
-            } else {
-                selectedFrequency = WateringFrequency.EVERY_FIFTEEN_DAYS
-            }
+                selectedFrequency =
+                    if (
+                        selectedFrequency ==
+                        WateringFrequency.EVERY_THREE_DAYS
+                    ) {
+                        null
+                    } else {
+                        WateringFrequency.EVERY_THREE_DAYS
+                    }
 
-            updateFilterButtons()
-            showPlants()
-        })
+                updateFilterButtons()
+                showPlants()
+            })
 
-        // Initial filter colors
+        findViewById<Button>(R.id.btnWeeklyPlants)
+            .setOnClickListener(View.OnClickListener { view ->
+
+                selectedFrequency =
+                    if (selectedFrequency == WateringFrequency.WEEKLY) {
+                        null
+                    } else {
+                        WateringFrequency.WEEKLY
+                    }
+
+                updateFilterButtons()
+                showPlants()
+            })
+
+        findViewById<Button>(R.id.btnFifteenDaysPlants)
+            .setOnClickListener(View.OnClickListener { view ->
+
+                selectedFrequency =
+                    if (
+                        selectedFrequency ==
+                        WateringFrequency.EVERY_FIFTEEN_DAYS
+                    ) {
+                        null
+                    } else {
+                        WateringFrequency.EVERY_FIFTEEN_DAYS
+                    }
+
+                updateFilterButtons()
+                showPlants()
+            })
 
         updateFilterButtons()
 
-        // Show registered plants
+        lifecycleScope.launch {
+
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+
+                plantViewModel.plants.collect { plants ->
+
+                    allPlants = plants
+                    showPlants()
+                }
+            }
+        }
 
         showPlants()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        showPlants()
-    }
-
-    private fun updateFilterButtons() {
-
-        val btnAllPlants = findViewById<Button>(
-            R.id.btnAllPlants
-        )
-
-        val btnIndoorPlants = findViewById<Button>(
-            R.id.btnIndoorPlants
-        )
-
-        val btnOutdoorPlants = findViewById<Button>(
-            R.id.btnOutdoorPlants
-        )
-
-        val btnDailyPlants = findViewById<Button>(
-            R.id.btnDailyPlants
-        )
-
-        val btnThreeDaysPlants = findViewById<Button>(
-            R.id.btnThreeDaysPlants
-        )
-
-        val btnWeeklyPlants = findViewById<Button>(
-            R.id.btnWeeklyPlants
-        )
-
-        val btnFifteenDaysPlants = findViewById<Button>(
-            R.id.btnFifteenDaysPlants
-        )
-
-        val allSelected =
-            selectedLocation == null &&
-                    selectedFrequency == null
-
-        updateButtonColor(btnAllPlants, allSelected)
-
-        updateButtonColor(
-            btnIndoorPlants,
-            selectedLocation == PlantLocation.INDOOR
-        )
-
-        updateButtonColor(
-            btnOutdoorPlants,
-            selectedLocation == PlantLocation.OUTDOOR
-        )
-
-        updateButtonColor(
-            btnDailyPlants,
-            selectedFrequency == WateringFrequency.DAILY
-        )
-
-        updateButtonColor(
-            btnThreeDaysPlants,
-            selectedFrequency == WateringFrequency.EVERY_THREE_DAYS
-        )
-
-        updateButtonColor(
-            btnWeeklyPlants,
-            selectedFrequency == WateringFrequency.WEEKLY
-        )
-
-        updateButtonColor(
-            btnFifteenDaysPlants,
-            selectedFrequency == WateringFrequency.EVERY_FIFTEEN_DAYS
-        )
     }
 
     private fun updateButtonColor(
@@ -309,26 +212,66 @@ class MainActivity : AppCompatActivity() {
         isSelected: Boolean
     ) {
 
-        if (isSelected) {
-
-            button.backgroundTintList = ColorStateList.valueOf(
-                getColor(R.color.plant_green)
+        button.backgroundTintList = ColorStateList.valueOf(
+            getColor(
+                if (isSelected) {
+                    R.color.plant_green
+                } else {
+                    R.color.plant_pink
+                }
             )
+        )
 
-            button.setTextColor(
-                getColor(R.color.plant_white)
+        button.setTextColor(
+            getColor(
+                if (isSelected) {
+                    R.color.plant_white
+                } else {
+                    R.color.plant_green_dark
+                }
             )
+        )
+    }
 
-        } else {
+    private fun updateFilterButtons() {
 
-            button.backgroundTintList = ColorStateList.valueOf(
-                getColor(R.color.plant_pink)
-            )
+        updateButtonColor(
+            findViewById(R.id.btnAllPlants),
+            selectedLocation == null &&
+                    selectedFrequency == null
+        )
 
-            button.setTextColor(
-                getColor(R.color.plant_green_dark)
-            )
-        }
+        updateButtonColor(
+            findViewById(R.id.btnIndoorPlants),
+            selectedLocation == PlantLocation.INDOOR
+        )
+
+        updateButtonColor(
+            findViewById(R.id.btnOutdoorPlants),
+            selectedLocation == PlantLocation.OUTDOOR
+        )
+
+        updateButtonColor(
+            findViewById(R.id.btnDailyPlants),
+            selectedFrequency == WateringFrequency.DAILY
+        )
+
+        updateButtonColor(
+            findViewById(R.id.btnThreeDaysPlants),
+            selectedFrequency ==
+                    WateringFrequency.EVERY_THREE_DAYS
+        )
+
+        updateButtonColor(
+            findViewById(R.id.btnWeeklyPlants),
+            selectedFrequency == WateringFrequency.WEEKLY
+        )
+
+        updateButtonColor(
+            findViewById(R.id.btnFifteenDaysPlants),
+            selectedFrequency ==
+                    WateringFrequency.EVERY_FIFTEEN_DAYS
+        )
     }
 
     private fun showPlants() {
@@ -339,197 +282,183 @@ class MainActivity : AppCompatActivity() {
 
         plantContainer.removeAllViews()
 
-        // Get search text
-
-        val etSearchPlant = findViewById<EditText>(
+        val searchText = findViewById<EditText>(
             R.id.etSearchPlant
-        )
+        ).text.toString().trim()
 
-        val searchText = etSearchPlant.text.toString().trim()
+        val filtered = allPlants.filter { plant ->
 
-        // Search and filter plants
+            val matchesSearch =
+                searchText.isEmpty() ||
+                        plant.name.contains(
+                            searchText,
+                            ignoreCase = true
+                        ) ||
+                        plant.id.toString().contains(searchText)
 
-        val plants = plantViewModel.filterPlants(
-            searchText,
-            selectedLocation,
-            selectedFrequency,
+            val matchesLocation =
+                selectedLocation == null ||
+                        plant.location == selectedLocation
 
-        )
+            val matchesFrequency =
+                selectedFrequency == null ||
+                        plant.wateringFrequency == selectedFrequency
 
-        if (plants.isEmpty()) {
+            matchesSearch &&
+                    matchesLocation &&
+                    matchesFrequency
+        }
 
-            val tvMessage = TextView(this)
+        if (filtered.isEmpty()) {
 
-            tvMessage.setText(R.string.no_data_found)
-            tvMessage.textSize = 17f
+            val message = TextView(this)
 
-            tvMessage.setTextColor(
+            message.setText(R.string.no_data_found)
+            message.textSize = 17f
+
+            message.setTextColor(
                 getColor(R.color.plant_gray)
             )
 
-            plantContainer.addView(tvMessage)
+            plantContainer.addView(message)
+            return
+        }
 
-        } else {
+        for (plant in filtered) {
 
-            for (plant in plants) {
+            val card = LinearLayout(this)
 
-                // Plant card
+            card.orientation = LinearLayout.VERTICAL
+            card.setPadding(24, 20, 24, 20)
 
-                val plantCard = LinearLayout(this)
+            card.setBackgroundColor(
+                getColor(R.color.plant_white)
+            )
 
-                plantCard.orientation = LinearLayout.VERTICAL
+            // Plant name
+            val name = TextView(this)
 
-                plantCard.setPadding(24, 20, 24, 20)
+            name.text = plant.name + "  >"
+            name.textSize = 21f
 
-                plantCard.setBackgroundColor(
-                    getColor(R.color.plant_white)
-                )
+            name.setTextColor(
+                getColor(R.color.plant_green_dark)
+            )
 
-                // Plant name
+            name.setTypeface(null, Typeface.BOLD)
 
-                val tvName = TextView(this)
+            card.addView(name)
 
-                tvName.text = plant.name + "  >"
-                tvName.textSize = 21f
+            // Species
+            val species = TextView(this)
 
-                tvName.setTextColor(
-                    getColor(R.color.plant_green_dark)
-                )
+            species.text = plant.species
+            species.textSize = 14f
 
-                tvName.setTypeface(
-                    null,
-                    Typeface.BOLD
-                )
+            species.setTextColor(
+                getColor(R.color.plant_gray)
+            )
 
-                plantCard.addView(tvName)
+            species.setPadding(0, 5, 0, 5)
 
-                // Plant species
+            card.addView(species)
 
-                val tvSpecies = TextView(this)
+            // Location
+            val location = TextView(this)
 
-                tvSpecies.text = plant.species
-                tvSpecies.textSize = 14f
-
-                tvSpecies.setTextColor(
-                    getColor(R.color.plant_gray)
-                )
-
-                tvSpecies.setPadding(0, 5, 0, 5)
-
-                plantCard.addView(tvSpecies)
-
-                // Plant location
-
-                val tvLocation = TextView(this)
-
-                val locationText = when (plant.location) {
-
-                    PlantLocation.INDOOR ->
-                        getString(R.string.plant_indoor)
-
-                    PlantLocation.OUTDOOR ->
-                        getString(R.string.plant_outdoor)
+            location.setText(
+                if (plant.location == PlantLocation.INDOOR) {
+                    R.string.plant_indoor
+                } else {
+                    R.string.plant_outdoor
                 }
+            )
 
-                tvLocation.text = locationText
-                tvLocation.textSize = 15f
+            location.textSize = 15f
 
-                tvLocation.setTextColor(
-                    getColor(R.color.plant_green)
-                )
+            location.setTextColor(
+                getColor(R.color.plant_green)
+            )
 
-                tvLocation.setPadding(0, 8, 0, 8)
+            location.setPadding(0, 8, 0, 8)
 
-                plantCard.addView(tvLocation)
+            card.addView(location)
 
-                // Watering frequency
+            // Watering frequency
+            val frequency = TextView(this)
 
-                val tvFrequency = TextView(this)
+            val frequencyLabel = when (plant.wateringFrequency) {
 
-                val frequencyText = when (plant.wateringFrequency) {
+                WateringFrequency.DAILY ->
+                    R.string.watering_daily
 
-                    WateringFrequency.DAILY ->
-                        getString(R.string.watering_daily)
+                WateringFrequency.EVERY_THREE_DAYS ->
+                    R.string.watering_three_days
 
-                    WateringFrequency.EVERY_THREE_DAYS ->
-                        getString(R.string.watering_three_days)
+                WateringFrequency.WEEKLY ->
+                    R.string.watering_weekly
 
-                    WateringFrequency.WEEKLY ->
-                        getString(R.string.watering_weekly)
+                WateringFrequency.EVERY_FIFTEEN_DAYS ->
+                    R.string.watering_fifteen_days
+            }
 
-                    WateringFrequency.EVERY_FIFTEEN_DAYS ->
-                        getString(R.string.watering_fifteen_days)
-                }
+            frequency.text =
+                getString(R.string.watering_frequency) +
+                        ": " +
+                        getString(frequencyLabel)
 
-                tvFrequency.text =
-                    getString(R.string.watering_frequency) +
-                            ": " + frequencyText
+            frequency.textSize = 14f
 
-                tvFrequency.textSize = 14f
+            frequency.setTextColor(
+                getColor(R.color.plant_green_dark)
+            )
 
-                tvFrequency.setTextColor(
-                    getColor(R.color.plant_green_dark)
-                )
+            card.addView(frequency)
 
-                plantCard.addView(tvFrequency)
+            // Plant ID
+            val id = TextView(this)
 
-                // Plant ID
+            id.text =
+                getString(R.string.plant_id) +
+                        ": " +
+                        plant.id
 
-                val tvId = TextView(this)
+            id.textSize = 12f
 
-                tvId.text =
-                    getString(R.string.plant_id) +
-                            ": " + plant.id
+            id.setTextColor(
+                getColor(R.color.plant_gray)
+            )
 
-                tvId.textSize = 12f
+            id.setPadding(0, 10, 0, 0)
 
-                tvId.setTextColor(
-                    getColor(R.color.plant_gray)
-                )
+            card.addView(id)
 
-                tvId.setPadding(0, 10, 0, 0)
+            // Open details
+            card.setOnClickListener(
+                View.OnClickListener { view ->
 
-                plantCard.addView(tvId)
-
-                // Open plant details
-
-                plantCard.setOnClickListener(
-                    View.OnClickListener { view ->
-
-                        val intent = Intent(
-                            this,
-                            PlantDetailActivity::class.java
-                        )
-
-                        intent.putExtra(
-                            "plant_id",
-                            plant.id
-                        )
-
-                        startActivity(intent)
-                    }
-                )
-
-                // Space between cards
-
-                val cardParams =
-                    LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    val intent = Intent(
+                        this,
+                        PlantDetailActivity::class.java
                     )
 
-                cardParams.setMargins(
-                    0,
-                    0,
-                    0,
-                    16
-                )
+                    intent.putExtra(
+                        "plant_id",
+                        plant.id
+                    )
 
-                plantContainer.addView(
-                    plantCard,
-                    cardParams
-                )
-            }
+                    startActivity(intent)
+                }
+            )
+
+            val params = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+
+            params.setMargins(0, 0, 0, 16)
+
+            plantContainer.addView(card, params)
         }
     }
 }

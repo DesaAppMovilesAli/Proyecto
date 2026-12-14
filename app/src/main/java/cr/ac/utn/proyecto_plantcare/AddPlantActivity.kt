@@ -14,29 +14,24 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import cr.ac.utn.proyecto_plantcare.data.memory.MemoryDataRepository
+import androidx.lifecycle.ViewModelProvider
 import cr.ac.utn.proyecto_plantcare.domain.model.Plant
 import cr.ac.utn.proyecto_plantcare.domain.model.PlantLocation
 import cr.ac.utn.proyecto_plantcare.domain.model.WateringFrequency
-import cr.ac.utn.proyecto_plantcare.viewmodel.PlantViewModel
+import cr.ac.utn.proyecto_plantcare.viewmodel.PlantRoomViewModel
 import java.time.LocalDate
-import java.util.Calendar
 
 class AddPlantActivity : AppCompatActivity(),
     DatePickerDialog.OnDateSetListener {
 
-    private lateinit var txtId: EditText
+    private lateinit var plantViewModel: PlantRoomViewModel
     private lateinit var txtName: EditText
     private lateinit var txtSpecies: EditText
     private lateinit var txtNotes: EditText
     private lateinit var tvAcqDate: TextView
+    private lateinit var btnSave: Button
 
-    private var acqDay: Int = 0
-    private var acqMonth: Int = 0
-    private var acqYear: Int = 0
-
-    private val plantViewModel =
-        PlantViewModel(MemoryDataRepository.shared)
+    private var acquisitionDate: LocalDate = LocalDate.now()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,43 +43,58 @@ class AddPlantActivity : AppCompatActivity(),
             insets
         }
 
-        // PlantCare code
+        plantViewModel = ViewModelProvider(
+            this,
+            PlantRoomViewModel.Factory(application)
+        )[PlantRoomViewModel::class.java]
 
-        txtId = findViewById(R.id.etPlantID)
         txtName = findViewById(R.id.etPlantName)
         txtSpecies = findViewById(R.id.etPlantSpecies)
         txtNotes = findViewById(R.id.etPlantNotes)
         tvAcqDate = findViewById(R.id.tvAcqDate)
+        btnSave = findViewById(R.id.btnSave)
 
-        resetDate()
+        tvAcqDate.text = formatDate(acquisitionDate)
 
-        val btnAcqDate =
-            findViewById<ImageButton>(R.id.btnAcqDate)
+        val btnAcqDate = findViewById<ImageButton>(
+            R.id.btnAcqDate
+        )
 
-        val btnSave =
-            findViewById<Button>(R.id.btnSave)
+        btnAcqDate.setOnClickListener(
+            View.OnClickListener { view ->
+                showDatePickerDialog()
+            }
+        )
 
-        val btnCancel =
-            findViewById<Button>(R.id.btnCancel2)
+        btnSave.setOnClickListener(
+            View.OnClickListener { view ->
+                savePlant()
+            }
+        )
 
-        val btnBack =
-            findViewById<Button>(R.id.btnBack)
+        findViewById<Button>(R.id.btnCancel2)
+            .setOnClickListener(View.OnClickListener { view ->
+                finish()
+            })
 
-        btnAcqDate.setOnClickListener(View.OnClickListener { view ->
-            showDatePickerDialog()
-        })
+        findViewById<Button>(R.id.btnBack)
+            .setOnClickListener(View.OnClickListener { view ->
+                finish()
+            })
+    }
 
-        btnSave.setOnClickListener(View.OnClickListener { view ->
-            savePlant()
-        })
+    private fun showDatePickerDialog() {
 
-        btnCancel.setOnClickListener(View.OnClickListener { view ->
-            finish()
-        })
+        val dialog = DatePickerDialog(
+            this,
+            this,
+            acquisitionDate.year,
+            acquisitionDate.monthValue - 1,
+            acquisitionDate.dayOfMonth
+        )
 
-        btnBack.setOnClickListener(View.OnClickListener { view ->
-            finish()
-        })
+        dialog.datePicker.maxDate = System.currentTimeMillis()
+        dialog.show()
     }
 
     override fun onDateSet(
@@ -93,63 +103,36 @@ class AddPlantActivity : AppCompatActivity(),
         month: Int,
         dayOfMonth: Int
     ) {
-        acqDay = dayOfMonth
-        acqMonth = month
-        acqYear = year
 
-        tvAcqDate.text = getDateFormatString(
-            acqDay,
-            acqMonth,
-            acqYear
-        )
-    }
-
-    private fun resetDate() {
-        val calendar = Calendar.getInstance()
-
-        acqDay = calendar.get(Calendar.DAY_OF_MONTH)
-        acqMonth = calendar.get(Calendar.MONTH)
-        acqYear = calendar.get(Calendar.YEAR)
-
-        tvAcqDate.text = getDateFormatString(
-            acqDay,
-            acqMonth,
-            acqYear
-        )
-    }
-
-    private fun showDatePickerDialog() {
-        val datePickerDialog = DatePickerDialog(
-            this,
-            this,
-            acqYear,
-            acqMonth,
-            acqDay
+        val selectedDate = LocalDate.of(
+            year,
+            month + 1,
+            dayOfMonth
         )
 
-        datePickerDialog.show()
+        if (selectedDate.isAfter(LocalDate.now())) {
+
+            Toast.makeText(
+                this,
+                R.string.future_date_error,
+                Toast.LENGTH_LONG
+            ).show()
+
+            return
+        }
+
+        acquisitionDate = selectedDate
+        tvAcqDate.text = formatDate(acquisitionDate)
     }
 
-    private fun getDateFormatString(
-        day: Int,
-        month: Int,
-        year: Int
-    ): String {
-        return "$day/${month + 1}/$year"
-    }
-
-    private fun isValidationData(): Boolean {
-        return txtId.text.toString().trim().isNotBlank()
-                && txtName.text.toString().trim().isNotBlank()
-                && txtSpecies.text.toString().trim().isNotBlank()
-                && tvAcqDate.text.toString().trim().isNotBlank()
-                && getSelectedLocation() != null
-                && getSelectedFrequency() != null
+    private fun formatDate(date: LocalDate): String {
+        return "${date.dayOfMonth}/${date.monthValue}/${date.year}"
     }
 
     private fun getSelectedLocation(): PlantLocation? {
 
         return when {
+
             findViewById<RadioButton>(
                 R.id.rbIndoor
             ).isChecked -> PlantLocation.INDOOR
@@ -165,14 +148,14 @@ class AddPlantActivity : AppCompatActivity(),
     private fun getSelectedFrequency(): WateringFrequency? {
 
         return when {
+
             findViewById<RadioButton>(
                 R.id.rbWaterDaily
             ).isChecked -> WateringFrequency.DAILY
 
             findViewById<RadioButton>(
                 R.id.rbWaterThreeDays
-            ).isChecked ->
-                WateringFrequency.EVERY_THREE_DAYS
+            ).isChecked -> WateringFrequency.EVERY_THREE_DAYS
 
             findViewById<RadioButton>(
                 R.id.rbWaterWeekly
@@ -180,76 +163,87 @@ class AddPlantActivity : AppCompatActivity(),
 
             findViewById<RadioButton>(
                 R.id.rbWaterFifteenDays
-            ).isChecked ->
-                WateringFrequency.EVERY_FIFTEEN_DAYS
+            ).isChecked -> WateringFrequency.EVERY_FIFTEEN_DAYS
 
             else -> null
         }
     }
 
     private fun savePlant() {
-        try {
-            if (isValidationData()) {
 
-                val id = txtId.text.toString().trim()
+        val name = txtName.text.toString().trim()
+        val species = txtSpecies.text.toString().trim()
+        val notes = txtNotes.text.toString().trim()
+        val location = getSelectedLocation()
+        val frequency = getSelectedFrequency()
 
-                val existingPlant =
-                    plantViewModel.getPlantById(id)
-
-                if (existingPlant != null) {
-
-                    Toast.makeText(
-                        this,
-                        getString(R.string.duplicate_plant),
-                        Toast.LENGTH_LONG
-                    ).show()
-
-                } else {
-
-                    val acquisitionDate = LocalDate.of(
-                        acqYear,
-                        acqMonth + 1,
-                        acqDay
-                    )
-
-                    val plant = Plant(
-                        id = id,
-                        name = txtName.text.toString().trim(),
-                        species = txtSpecies.text.toString().trim(),
-                        location = getSelectedLocation()!!,
-                        wateringFrequency = getSelectedFrequency()!!,
-                        notes = txtNotes.text.toString().trim(),
-                        photo = "",
-                        acquisitionDate = acquisitionDate
-                    )
-
-                    plantViewModel.createPlant(plant)
-
-                    Toast.makeText(
-                        this,
-                        getString(R.string.msg_plant_saved),
-                        Toast.LENGTH_LONG
-                    ).show()
-
-                    finish()
-                }
-
-            } else {
-
-                Toast.makeText(
-                    this,
-                    getString(R.string.invalid_data),
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-
-        } catch (e: Exception) {
+        if (
+            name.isBlank() ||
+            species.isBlank() ||
+            location == null ||
+            frequency == null ||
+            name.length > 80 ||
+            species.length > 100 ||
+            notes.length > 500
+        ) {
 
             Toast.makeText(
                 this,
-                e.message.toString(),
+                R.string.invalid_data,
                 Toast.LENGTH_LONG
             ).show()
+
+            return
         }
+
+        if (acquisitionDate.isAfter(LocalDate.now())) {
+
+            Toast.makeText(
+                this,
+                R.string.future_date_error,
+                Toast.LENGTH_LONG
+            ).show()
+
+            return
+        }
+
+        val plant = Plant(
+            name = name,
+            species = species,
+            location = location,
+            wateringFrequency = frequency,
+            notes = notes,
+            photo = "",
+            acquisitionDate = acquisitionDate
+        )
+
+        btnSave.isEnabled = false
+
+        plantViewModel.createPlant(
+            plant,
+
+            onComplete = {
+
+                Toast.makeText(
+                    this,
+                    R.string.msg_plant_saved,
+                    Toast.LENGTH_LONG
+                ).show()
+
+                finish()
+            },
+
+            onError = {
+
+                btnSave.isEnabled = true
+
+                Toast.makeText(
+                    this,
+                    R.string.save_error,
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        )
     }
 }
+

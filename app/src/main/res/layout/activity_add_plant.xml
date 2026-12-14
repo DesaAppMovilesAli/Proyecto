@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
@@ -44,7 +45,7 @@
                 android:layout_gravity="center"
                 android:background="@color/plant_green_light"
                 android:contentDescription="@string/add_photo"
-                android:layout_marginBottom="10dp"/>
+                android:layout_marginBottom="10dp" />
 
             <TextView
                 android:layout_width="match_parent"
@@ -72,7 +73,7 @@
                         android:text="@string/btn_camera"
                         android:textAllCaps="false"
                         android:backgroundTint="@color/plant_pink"
-                        android:textColor="@color/plant_green_dark"/>
+                        android:textColor="@color/plant_green_dark" />
 
                     <Button
                         android:id="@+id/btnGallery"
@@ -81,7 +82,7 @@
                         android:text="@string/btn_gallery"
                         android:textAllCaps="false"
                         android:backgroundTint="@color/plant_pink"
-                        android:textColor="@color/plant_green_dark"/>
+                        android:textColor="@color/plant_green_dark" />
 
                 </TableRow>
             </TableLayout>
@@ -91,26 +92,9 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/plant_id"
-                android:textColor="@color/plant_green_dark"
-                android:textStyle="bold" />
-
-            <EditText
-                android:id="@+id/etPlantID"
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:layout_marginBottom="14dp"
-                android:hint="@string/plant_id"
-                android:inputType="textCapSentences" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
                 android:text="@string/plant_name"
                 android:textColor="@color/plant_green_dark"
                 android:textStyle="bold" />
-
-            <!-- Species -->
 
             <EditText
                 android:id="@+id/etPlantName"
@@ -118,7 +102,10 @@
                 android:layout_height="52dp"
                 android:layout_marginBottom="14dp"
                 android:hint="@string/plant_name"
-                android:inputType="textCapSentences" />
+                android:inputType="textCapSentences"
+                android:maxLength="80" />
+
+            <!-- Species -->
 
             <TextView
                 android:layout_width="match_parent"
@@ -133,17 +120,18 @@
                 android:layout_height="59dp"
                 android:layout_marginBottom="14dp"
                 android:hint="@string/plant_species"
-                android:inputType="textCapSentences" />
+                android:inputType="textCapSentences"
+                android:maxLength="100" />
 
-            <!-- Plant Location -->
+            <!-- Acquisition date -->
 
             <TableRow
                 android:layout_width="match_parent"
-                android:layout_height="match_parent">
+                android:layout_height="wrap_content">
 
                 <TextView
                     android:layout_width="193dp"
-                    android:layout_height="21dp"
+                    android:layout_height="wrap_content"
                     android:text="@string/acquisition_date"
                     android:textColor="@color/plant_green_dark"
                     android:textStyle="bold" />
@@ -152,14 +140,18 @@
                     android:id="@+id/tvAcqDate"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="TextView" />
+                    tools:text="13/12/2026" />
 
                 <ImageButton
                     android:id="@+id/btnAcqDate"
                     android:layout_width="71dp"
                     android:layout_height="67dp"
+                    android:contentDescription="@string/acquisition_date"
                     app:srcCompat="@android:drawable/ic_menu_my_calendar" />
+
             </TableRow>
+
+            <!-- Location -->
 
             <TextView
                 android:layout_width="match_parent"
@@ -189,7 +181,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/plant_indoor"
-                    android:buttonTint="@color/plant_green"/>
+                    android:buttonTint="@color/plant_green" />
 
                 <RadioButton
                     android:id="@+id/rbOutdoor"
@@ -197,7 +189,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="20dp"
                     android:text="@string/plant_outdoor"
-                    android:buttonTint="@color/plant_green"/>
+                    android:buttonTint="@color/plant_green" />
 
             </RadioGroup>
 
@@ -210,11 +202,9 @@
                 android:textColor="@color/plant_green_dark"
                 android:textStyle="bold" />
 
-            <!-- Watering date -->
-
             <RadioGroup
                 android:layout_width="match_parent"
-                android:layout_height="match_parent" >
+                android:layout_height="wrap_content">
 
                 <RadioButton
                     android:id="@+id/rbWaterDaily"
@@ -239,6 +229,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/watering_fifteen_days" />
+
             </RadioGroup>
 
             <!-- Notes -->
@@ -257,7 +248,8 @@
                 android:layout_marginBottom="20dp"
                 android:gravity="top"
                 android:hint="@string/plant_notes"
-                android:inputType="textMultiLine" />
+                android:inputType="textMultiLine"
+                android:maxLength="500" />
 
             <!-- Action buttons -->
 
@@ -295,15 +287,13 @@
                         android:text="@string/btn_save"
                         android:textAllCaps="false"
                         android:backgroundTint="@color/plant_green"
-                        android:textColor="@color/plant_white"/>
+                        android:textColor="@color/plant_white" />
 
                 </TableRow>
             </TableLayout>
 
         </LinearLayout>
+
     </ScrollView>
-
-
-
 
 </androidx.constraintlayout.widget.ConstraintLayout>

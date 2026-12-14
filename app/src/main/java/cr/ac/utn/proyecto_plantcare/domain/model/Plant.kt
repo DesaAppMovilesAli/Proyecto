@@ -1,10 +1,9 @@
-
 package cr.ac.utn.proyecto_plantcare.domain.model
 
 import java.time.LocalDate
 
 data class Plant(
-    val id: String,
+    val id: Int = 0,
     val name: String,
     val species: String,
     val location: PlantLocation,
@@ -16,3 +15,4 @@ data class Plant(
     val latitude: Double? = null,
     val longitude: Double? = null
 )
+
